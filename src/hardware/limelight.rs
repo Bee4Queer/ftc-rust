@@ -1,6 +1,6 @@
 //! Limelight vision.
 
-use std::time::Duration;
+use std::{fmt::Debug, time::Duration};
 
 use glam::{Mat4, Quat, vec4};
 use jni::{
@@ -10,9 +10,7 @@ use jni::{
 };
 
 use crate::{
-    call_method, device, get_field,
-    hardware::{IntoJniObject, limelight::results::LLResult},
-    index_jlist, jlist, new_global,
+    call_method, device, get_field, hardware::{HardwareDevice, IntoJniObject, limelight::results::LLResult}, index_jlist, jlist, new_global,
 };
 
 device!(
@@ -20,42 +18,23 @@ device!(
     ///
     /// Driver for Limelight 3A Vision Sensor. `Limelight3A` provides support for
     /// the Limelight Vision Limelight 3A Vision Sensor.
-    ///
-    /// Default is essentially a null pointer and will panic upon attempted use.
     Limelight3A,
     JAVA_CLASS = "com.qualcomm.robotcore.hardware.limelightvision.Limelight3A";
     JNI_CLASS = "com/qualcomm/robotcore/hardware/limelightvision/Limelight3A";
 );
 
-/// Temporary configuration struct used for changing configuration of a
-/// [`Limelight3A`]. Shouldn't be stored usually, as it prevents usage of the
-/// base `Limelight3A` instance until it is dropped.
-pub struct Limelight3AConfig<'a> {
-    #[allow(clippy::missing_docs_in_private_items)]
-    limelight: &'a Limelight3A,
-}
-
-impl std::fmt::Debug for Limelight3AConfig<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(
-            "(opaque Limelight3AConfig object, wraps \
-             com.qualcomm.robotcore.hardware.limelightvision.Limelight3A)",
-        )
-    }
-}
-
-impl Limelight3AConfig<'_> {
+impl Limelight3A {
     /// Sets the poll rate in Hertz (Hz). The rate must be between 1 and 250
     /// inclusive.
     #[doc(alias = "setPollRateHz")]
-    pub fn set_poll_rate(&self, hz: u8) {
+    pub fn set_poll_rate(self, hz: u8) -> Self {
         debug_assert!((1..=250).contains(&hz));
-        self.limelight
+        self
             .vm
             .attach_current_thread(|env| {
                 call_method!(
                     env env,
-                    self.limelight.object,
+                    self.object,
                     "setPollRateHz",
                     "(I)V",
                     [i32::from(hz)]
@@ -63,22 +42,64 @@ impl Limelight3AConfig<'_> {
                 jni::errors::Result::Ok(())
             })
             .unwrap();
+        self
+    }
+
+    /// Build this into an active limelight connection.
+    pub fn build(mut self) -> RunningLimelight3A {
+        let out = RunningLimelight3A { inner: self.inner.take() };
+        out.start();
+        out
     }
 }
 
-impl Drop for Limelight3AConfig<'_> {
-    fn drop(&mut self) {
-        self.limelight.start();
+/// An actively running limelight instance.
+///
+/// Default is a null reference and will panic upon attempted use.
+///
+/// Internal details: This struct is quite small, being represented as two pointers and thus only
+/// taking up either 8 or 16 bytes of memory. However, cloning it is actually reasonably expensive,
+/// as it has to create a new global reference on each clone, so cloning should be avoided where
+/// possible. All methods should take an immutable reference and this is [`Sync`], so this should be
+/// reasonably easy. The exception to this is null references, which are as simple as a memcopy to
+/// clone, however you generally shouldn't have null references floating around.
+#[derive(Clone, Default)]
+#[repr(transparent)]
+pub struct RunningLimelight3A {
+    inner: Option<HardwareDevice>
+}
+
+impl RunningLimelight3A {
+    /// Returns whether this device is a null pointer.
+    #[must_use]
+    pub fn is_null(&self) -> bool {
+        self.inner.is_none()
     }
 }
 
-impl Limelight3A {
-    /// Configure the Limelight.
-    pub fn config<R>(&self, f: impl FnOnce(&Limelight3AConfig) -> R) -> R {
-        self.stop();
-        let cfg = Limelight3AConfig { limelight: self };
-        f(&cfg)
+impl ::std::ops::Deref for RunningLimelight3A {
+    type Target = HardwareDevice;
+    fn deref(&self) -> &Self::Target {
+        let Some(out) = &self.inner.as_ref() else {
+            panic!("tried to dereference a null pointer");
+        };
+        out
     }
+}
+
+impl Debug for RunningLimelight3A {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        if self.is_null() {
+            return f.write_str("(null RunningLimelight3A reference)");
+        }
+        f.debug_struct("RunningLimelight3A")
+            .field("manufacturer", &self.manufacturer())
+            .field("device_name", &self.device_name())
+            .finish_non_exhaustive()
+    }
+}
+
+impl RunningLimelight3A {
     /// Starts or resumes periodic polling of Limelight data.
     ///
     /// Mostly unnecessary with the Rust SDK due to how stuff is implemented.
@@ -462,7 +483,7 @@ impl Limelight3A {
     }
 }
 
-impl Drop for Limelight3A {
+impl Drop for RunningLimelight3A {
     fn drop(&mut self) {
         self.stop();
         self.shutdown();
