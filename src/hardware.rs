@@ -362,11 +362,9 @@ impl IntoJniObject for Quat {
         let class = env.find_class(JNIString::new(Self::JNI_CLASS)).unwrap();
         env.new_object(
             class,
-            jni::signature::RuntimeMethodSignature::from_str(
-                "(FFFFJ)V",
-            )
-            .unwrap()
-            .method_signature(),
+            jni::signature::RuntimeMethodSignature::from_str("(FFFFJ)V")
+                .unwrap()
+                .method_signature(),
             &[self.x.into(), self.y.into(), self.z.into(), 0i64.into()],
         )
         .unwrap()
@@ -634,12 +632,9 @@ impl IntoJniObject for AngularVelocity {
 
         env.new_object(
             class,
-            RuntimeMethodSignature::from_str(format!(
-                "(L{};FFFJ)V",
-                AngleUnit::JNI_CLASS,
-            ))
-            .unwrap()
-            .method_signature(),
+            RuntimeMethodSignature::from_str(format!("(L{};FFFJ)V", AngleUnit::JNI_CLASS,))
+                .unwrap()
+                .method_signature(),
             &[
                 (&angle).into(),
                 self.x_speed.into(),
@@ -826,12 +821,9 @@ impl IntoJniObject for YawPitchRollAngles {
 
         env.new_object(
             class,
-            RuntimeMethodSignature::from_str(format!(
-                "(L{};DDDJ)V",
-                AngleUnit::JNI_CLASS,
-            ))
-            .unwrap()
-            .method_signature(),
+            RuntimeMethodSignature::from_str(format!("(L{};DDDJ)V", AngleUnit::JNI_CLASS,))
+                .unwrap()
+                .method_signature(),
             &[
                 (&angle).into(),
                 self.yaw.into(),
@@ -1238,6 +1230,28 @@ pub struct Pose3D {
     pub orientation: YawPitchRollAngles,
 }
 
+impl Pose3D {
+    /// Take the average of this pose and the other one
+    pub fn average(&self, other: &Self) -> Self {
+        Self {
+            pos: (self.pos + other.pos) / 2.0,
+            orientation: YawPitchRollAngles::new(
+                AngleUnit::Radian,
+                (self.orientation.yaw(AngleUnit::Radian)
+                    + other.orientation.yaw(AngleUnit::Radian))
+                    / 2.0,
+                (self.orientation.pitch(AngleUnit::Radian)
+                    + other.orientation.pitch(AngleUnit::Radian))
+                    / 2.0,
+                (self.orientation.roll(AngleUnit::Radian)
+                    + other.orientation.roll(AngleUnit::Radian))
+                    / 2.0,
+                self.orientation.acquisition_time,
+            ),
+        }
+    }
+}
+
 impl IntoJniObject for DVec3 {
     const JAVA_CLASS: &'static str = "org.firstinspires.ftc.robotcore.external.navigation.Position";
     const JNI_CLASS: &'static str = "org/firstinspires/ftc/robotcore/external/navigation/Position";
@@ -1273,9 +1287,7 @@ impl IntoJniObject for DVec3 {
         let class = env.find_class(JNIString::new(Self::JNI_CLASS)).unwrap();
         env.new_object(
             class,
-            jni_sig!(
-                "(Lorg/firstinspires/ftc/robotcore/external/navigation/DistanceUnit;DDDJ)V"
-            ),
+            jni_sig!("(Lorg/firstinspires/ftc/robotcore/external/navigation/DistanceUnit;DDDJ)V"),
             &[
                 (&unit_mm).into(),
                 self.x.into(),

@@ -346,11 +346,10 @@ impl RunningLimelight3A {
 
     #[allow(clippy::doc_markdown)]
     /// Updates the robot orientation for MegaTag2. Yaw value should be aligned
-    /// with the field map.
+    /// with the field map. Degrees.
     ///
     /// Literally no idea what the returned boolean is.
     #[doc(alias = "updateRobotOrientation")]
-    #[must_use]
     pub fn update_robot_orientation(&self, yaw: f64) -> bool {
         self.vm
             .attach_current_thread(|env| {
@@ -461,23 +460,28 @@ impl RunningLimelight3A {
 
     /// Gets the latest result from the Limelight.
     #[doc(alias = "getLatestResult")]
-    pub fn result(&self) -> LLResult {
+    pub fn result(&self) -> Option<LLResult> {
         self.vm
             .attach_current_thread(|env| {
-                jni::errors::Result::Ok(LLResult::from_jni_object(
+                let obj  = call_method!(
+                    env env,
+                    self.object,
+                    "getLatestResult",
+                    "()Lcom/qualcomm/hardware/limelightvision/LLResult;",
+                    []
+                )?;
+                if obj.is_null() {
+                    return Ok(None);
+                }
+                let res = LLResult::from_jni_object(
                     &self.vm,
                     new_global!(
                         env,
-                        call_method!(
-                            env env,
-                            self.object,
-                            "getLatestResult",
-                            "()Lcom/qualcomm/hardware/limelightvision/LLResult;",
-                            []
-                        )?
+                        obj
                         .l()?
                     )?,
-                ))
+                );
+                jni::errors::Result::Ok(Some(res))
             })
             .unwrap()
     }

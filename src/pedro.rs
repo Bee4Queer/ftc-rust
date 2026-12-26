@@ -268,6 +268,13 @@ impl Pose {
             heading,
         }
     }
+    /// Get the average of this and the other provided one
+    pub fn average(self, other: Self) -> Self {
+        Self {
+            pos: (self.pos + other.pos) / 2.0,
+            heading: (self.heading + other.heading) / 2.0,
+        }
+    }
 }
 
 impl IntoJniObject for Pose {
