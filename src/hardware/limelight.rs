@@ -245,7 +245,6 @@ impl RunningLimelight3A {
     ///
     /// Literally no idea what the returned boolean is.
     #[doc(alias = "pipelineSwitch")]
-    #[must_use]
     pub fn switch_pipeline(&self, index: usize) -> bool {
         self.vm
             .attach_current_thread(|env| {
