@@ -95,7 +95,7 @@ impl Telemetry {
     // while still allowing the value to be whatever.
     pub fn add_data(&self, caption: impl AsRef<str>, value: impl Display) {
         let caption = caption.as_ref();
-        info!("telemetry: {} - {}", caption, value);
+        // info!("telemetry: {} - {}", caption, value);
 
         self.vm
             .attach_current_thread(|env| {
@@ -119,7 +119,7 @@ impl Telemetry {
     /// `Telemetry` state be scheduled for transmission before the
     /// transmission interval expires.
     pub fn update(&self) {
-        trace!("updating telemetry");
+        // trace!("updating telemetry");
         call_method!(
             void self,
             self.telemetry,
