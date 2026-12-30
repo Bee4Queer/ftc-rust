@@ -1373,7 +1373,11 @@ impl FtcContext {
     #[doc(alias = "opModeIsActive")]
     #[must_use]
     pub fn running(&self) -> bool {
-        matches!(self.current_stage(), OpModeStage::Running)
+        if self.is_iterative() {
+            return matches!(self.current_stage(), OpModeStage::Running);
+        }
+        call_method!(bool self, self.this, "opModeIsActive", "()Z", [])
+        // matches!(self.current_stage(), OpModeStage::Running)
     }
     /// Get the amount of time the opmode has been running for.
     #[doc(alias = "getRuntime")]
